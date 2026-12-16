@@ -3,7 +3,6 @@
  * a "plan-trip" skill that tells the agent how to use them, and a "plan_trip" prompt.
  * It uses the official MCP TypeScript SDK v2 (protocol 2026-07-28, with fallback for older clients).
  */
-import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { PendingTripActivity } from '../src/domain/tripActivity';
@@ -36,8 +35,6 @@ export const SERVER_NAME = 'trip-planner';
 export const SERVER_VERSION = '1.0.0';
 export const DEFAULT_APP_URL = 'https://lihsheng.github.io/trip-planner/';
 
-export const PLANNING_GUIDE = readFileSync(new URL('./skills/plan-trip/SKILL.md', import.meta.url), 'utf8');
-
 /** Anything with `attach(server)`, such as the SkillCatalog from loadSkills. */
 export interface AttachableSkills {
   attach(server: McpServer): unknown;
@@ -46,6 +43,8 @@ export interface AttachableSkills {
 export interface TripPlannerServerOptions {
   store: TripStore;
   findPlaces: FindPlaces;
+  /** The text of skills/plan-trip/SKILL.md. Each entry point reads it, so this file needs no file system. */
+  planningGuide: string;
   appUrl?: string;
   skills?: AttachableSkills;
 }
@@ -114,7 +113,7 @@ const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: fals
 const UPDATES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export function createTripPlannerServer(options: TripPlannerServerOptions): McpServer {
-  const { store, findPlaces, skills } = options;
+  const { store, findPlaces, skills, planningGuide } = options;
   const appUrl = options.appUrl ?? DEFAULT_APP_URL;
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
 
@@ -144,7 +143,7 @@ export function createTripPlannerServer(options: TripPlannerServerOptions): McpS
     title: 'Get the trip planning guide',
     description: 'Returns the "plan-trip" skill: the steps and rules to plan a full trip with these tools. Read it before you plan a trip.',
     annotations: READ_ONLY,
-  }, async () => ({ content: [{ type: 'text', text: PLANNING_GUIDE }] }));
+  }, async () => ({ content: [{ type: 'text', text: planningGuide }] }));
 
   server.registerPrompt('plan_trip', {
     title: 'Plan a trip',
@@ -166,7 +165,7 @@ export function createTripPlannerServer(options: TripPlannerServerOptions): McpS
       '',
       'Follow this guide:',
       '',
-      PLANNING_GUIDE,
+      planningGuide,
     ].join('\n');
     return { messages: [{ role: 'user', content: { type: 'text', text } }] };
   });

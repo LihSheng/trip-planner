@@ -71,10 +71,32 @@ const transitTranslations = {
   },
 } as const;
 
+const consentTranslations = {
+  en: {
+    consentTitle: 'Connect an app', consentLoading: 'Checking the request…', consentReturning: 'Taking you back to the app…',
+    consentLoadFailed: 'Could not finish connecting the app', consentQuestion: '{app} asks to use your trip planner as you.',
+    consentCanRead: 'See your trips and the trips shared with you.', consentCanChange: 'Create, change and delete those trips.',
+    consentAccount: 'Account: {email}', consentReturnTo: 'After you answer, you go back to {host}.', consentAppSite: 'App website: {host}',
+    consentWarning: 'Allow only if you started connecting this app yourself just now.', consentAllow: 'Allow', consentDeny: 'Deny',
+    consentNeedsAccount: 'Sign in to connect an app', consentNeedsAccountHint: 'Demo mode has no account, so an app cannot use it. Sign in with your email to continue.',
+    consentSignIn: 'Sign in with email',
+  },
+  'zh-TW': {
+    consentTitle: '連接應用程式', consentLoading: '正在確認要求…', consentReturning: '正在返回應用程式…',
+    consentLoadFailed: '無法完成連接應用程式', consentQuestion: '{app} 要求以你的身分使用行程規劃器。',
+    consentCanRead: '查看你的行程與分享給你的行程。', consentCanChange: '建立、修改及刪除這些行程。',
+    consentAccount: '帳號：{email}', consentReturnTo: '回覆後會返回 {host}。', consentAppSite: '應用程式網站：{host}',
+    consentWarning: '只有在你剛剛自行開始連接此應用程式時才允許。', consentAllow: '允許', consentDeny: '拒絕',
+    consentNeedsAccount: '請登入以連接應用程式', consentNeedsAccountHint: '示範模式沒有帳號，應用程式無法使用。請使用電子郵件登入以繼續。',
+    consentSignIn: '使用電子郵件登入',
+  },
+} as const;
+
 const translations = {
   en: {
     ...plannerFocusTranslations.en,
     ...transitTranslations.en,
+    ...consentTranslations.en,
     language: 'Language', english: 'English', traditionalChinese: '繁中',
     loadingTrip: 'Loading your synchronized trip…', restoringTrip: 'Restoring your trip…', stopsCount: '{count} stops',
     startsSummary: 'Starts {date} · {days} days · {places} places',
@@ -113,6 +135,7 @@ const translations = {
     ...zhRouteTranslations,
     ...plannerFocusTranslations['zh-TW'],
     ...transitTranslations['zh-TW'],
+    ...consentTranslations['zh-TW'],
   },
 } as const;
 

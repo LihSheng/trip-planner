@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
@@ -32,7 +33,8 @@ const fakeFindPlaces: FindPlaces = async (query) => Object.entries(KNOWN_PLACES)
 
 async function connect(store: TripStore = createMemoryStore()) {
   const skills = await loadSkills(fileURLToPath(new URL('./skills', import.meta.url)));
-  const server = createTripPlannerServer({ store, findPlaces: fakeFindPlaces, appUrl: APP_URL, skills });
+  const planningGuide = await readFile(new URL('./skills/plan-trip/SKILL.md', import.meta.url), 'utf8');
+  const server = createTripPlannerServer({ store, findPlaces: fakeFindPlaces, appUrl: APP_URL, skills, planningGuide });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: 'test-agent', version: '1.0.0' });

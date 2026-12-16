@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Connect an app · Trip Planner</title>
+    <script>
+      // Supabase Auth sends people to <site>/oauth/consent?authorization_id=... when an app asks to connect.
+      // The planner app lives two folders up, so forward there and keep the query.
+      (function () {
+        var root = window.location.pathname.replace(/\/oauth\/consent(\/(index\.html)?)?$/, '/');
+        window.location.replace(root + window.location.search);
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>Turn on JavaScript to connect an app to your trip planner.</noscript>
+  </body>
+</html>

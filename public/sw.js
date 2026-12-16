@@ -37,14 +37,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Only the app page is the shell. Other pages, such as oauth/consent/, must not replace it in the cache.
+function isShellNavigation(url) {
+  const scopePath = new URL(SCOPE_URL).pathname;
+  return url.pathname === scopePath || url.pathname === `${scopePath}index.html`;
+}
+
 async function networkFirstNavigation(request) {
   const cache = await caches.open(CACHE_NAME);
+  const isShell = isShellNavigation(new URL(request.url));
   try {
     const response = await fetch(request);
-    if (response.ok) await cache.put(SCOPE_URL, response.clone());
+    if (response.ok && isShell) await cache.put(SCOPE_URL, response.clone());
     return response;
   } catch (error) {
-    const cached = await cache.match(SCOPE_URL);
+    const cached = isShell ? await cache.match(SCOPE_URL) : undefined;
     if (cached) return cached;
     throw error;
   }

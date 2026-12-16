@@ -49,7 +49,10 @@ function restore(tripId: string, value: unknown): TripState {
   return normalizeTripState(value);
 }
 
-export function createSupabaseStore(session: () => Promise<StoredSession>): TripStore {
+/** The part of a sign-in that the store needs: the access token and who it belongs to. */
+export type StoreSession = Pick<StoredSession, 'accessToken' | 'user'>;
+
+export function createSupabaseStore(session: () => Promise<StoreSession>): TripStore {
   return {
     user: async () => (await session()).user,
     list: async () => {

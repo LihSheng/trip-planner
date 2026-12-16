@@ -14,6 +14,7 @@ import { I18nProvider } from './i18n';
 import { acceptTripInvitations, loadEditableTripPlanIdByShareToken } from './lib/tripRepository';
 
 import { TripProvider } from './context/TripContext';
+import { OAuthConsentPage } from './components/OAuthConsentPage';
 
 const theme = createTheme({
   primaryColor: 'teal',
@@ -39,6 +40,8 @@ const theme = createTheme({
   },
 });
 
+// Supabase Auth sends people to the consent page with ?authorization_id= when an app such as Claude asks to connect.
+const authorizationId = new URLSearchParams(window.location.search).get('authorization_id') ?? undefined;
 const shareToken = new URLSearchParams(window.location.search).get('share') ?? undefined;
 const planId = shareToken ? undefined : new URLSearchParams(window.location.search).get('plan') ?? undefined;
 
@@ -110,7 +113,9 @@ createRoot(document.getElementById('root')!).render(
     <MantineProvider theme={theme} defaultColorScheme="light">
       <Notifications position="top-right" zIndex={3000} />
       <I18nProvider>
-        {shareToken ? (
+        {authorizationId ? (
+          <AuthGate><OAuthConsentPage authorizationId={authorizationId} /></AuthGate>
+        ) : shareToken ? (
           <AuthGate allowGuest><SharedTripRoute token={shareToken} /></AuthGate>
         ) : (
           <AuthGate><TripProvider requestedPlanId={planId}><App /></TripProvider></AuthGate>

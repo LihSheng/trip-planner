@@ -10,7 +10,8 @@ and gives you a link such as `https://lihsheng.github.io/trip-planner/?plan=<tri
 
 - Protocol: MCP 2026-07-28 (the latest), with the official TypeScript SDK v2
   (`@modelcontextprotocol/server`). Clients that use the 2025 protocol also work.
-- Transport: stdio, for local agents such as Claude Code, Claude Desktop and other MCP clients.
+- Transport: Streamable HTTP as a Supabase Edge Function, for agents that connect by URL
+  (claude.ai, the Claude apps, Claude Code). Stdio also works, for local agents.
 - Data: the same Supabase tables, row security and save function as the website.
   The agent sees and changes only the trips that your account can.
 
@@ -64,6 +65,98 @@ You need Node.js 22.18 or later and the repository with its packages (`npm ci`).
 
 The Supabase project is the same default project as the website (`src/lib/supabaseConfig.ts`).
 
+## Remote server on Supabase
+
+The same server runs as the Supabase Edge Function `trip-planner-mcp`. Nothing else to host.
+Agents connect to:
+
+```
+https://elqiycppfiafleglqkla.supabase.co/functions/v1/trip-planner-mcp
+```
+
+### How sign-in works
+
+The function uses the OAuth 2.1 server that Supabase Auth has, as the MCP authorization spec asks.
+
+1. The agent calls the function with no token. The function answers 401 and points to its
+   protected resource metadata (`<function URL>/.well-known/oauth-protected-resource`).
+   That metadata names Supabase Auth (`https://<project>.supabase.co/auth/v1`) as the
+   authorization server.
+2. The agent registers itself with Supabase Auth and sends you to sign in.
+3. Supabase Auth opens the consent page on the website (`<site>/oauth/consent?authorization_id=...`).
+   You sign in with your email if you are not signed in, check which app asks and where the
+   answer goes, and press Allow or Deny.
+4. The agent gets a Supabase access token for your account and sends it with each call.
+
+Protection of your data:
+
+- The function accepts only tokens that Supabase Auth gave to an OAuth app (they have a
+  `client_id` claim). A normal website session token is refused.
+- For each call it checks the token with Supabase Auth (`/auth/v1/user`), so a signed-out or
+  removed session stops working at once. It also checks the issuer and the expiry time.
+- Every read and write goes through the Supabase REST API with your token, so row level
+  security gives the agent only the trips that your account can see.
+- The function keeps nothing between calls and needs no secrets. The publishable key is the
+  same public key as the website uses.
+- Supabase tokens always have the audience `authenticated`, so the function cannot check that a
+  token was made for this server (RFC 8707). The `client_id` check is the nearest replacement:
+  any app that you allow can call this server as you, as long as you allow it.
+
+### Deploy
+
+These steps change your live Supabase project. Do them yourself, once.
+
+1. In the Supabase dashboard, open Authentication > OAuth Server.
+   - Turn on the OAuth 2.1 server.
+   - Set the Authorization Path to `/oauth/consent`.
+   - Turn on dynamic client registration. Claude registers itself this way.
+2. In Authentication > URL Configuration, check that the Site URL is the website
+   (`https://lihsheng.github.io/trip-planner`) and that the redirect URLs allow
+   `https://lihsheng.github.io/trip-planner/**`. The consent page is `<Site URL>/oauth/consent`.
+3. Recommended: in Project Settings > JWT Keys, use an asymmetric signing key (RS256 or ES256).
+4. Publish the website with this change, the same way that you publish it now. The consent
+   page is part of the website.
+5. Build and deploy the function:
+
+   ```sh
+   npm ci
+   npm run mcp:edge:build
+   npx supabase login
+   npx supabase link --project-ref elqiycppfiafleglqkla
+   npx supabase functions deploy trip-planner-mcp --no-verify-jwt
+   ```
+
+   `--no-verify-jwt` is needed because the function itself checks the OAuth token and must
+   answer requests that have no token with the 401 that starts the sign-in.
+   `supabase/config.toml` also sets `verify_jwt = false` for this function.
+
+Do not run `supabase config push` for these settings. The OAuth server settings are not in
+`supabase/config.toml`, so a push could turn them off again.
+
+Function secrets are not needed. Optional settings, as function secrets:
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `MCP_RESOURCE_URL` | `https://<project>.supabase.co/functions/v1/trip-planner-mcp` | Public URL of the function, if you use a custom domain. |
+| `MCP_AUTH_ISSUER` | `https://<project>.supabase.co/auth/v1` | Token issuer, if you use a custom domain. |
+| `TRIP_PLANNER_APP_URL` | `https://lihsheng.github.io/trip-planner/` | Website address for the trip links. |
+| `TRIP_PLANNER_NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | Place search service for `find_places`. |
+
+### Connect an agent to the remote server
+
+- claude.ai and the Claude apps: Settings > Connectors > Add custom connector. Name it
+  Trip Planner and paste the function URL. Press Connect and sign in.
+- Claude Code:
+
+  ```sh
+  claude mcp add --transport http trip-planner https://elqiycppfiafleglqkla.supabase.co/functions/v1/trip-planner-mcp
+  ```
+
+  Then run `/mcp` in Claude Code and choose Authenticate.
+
+To stop an app, remove the connector in the app. To end its access on the server side too,
+delete the app's OAuth client in the Supabase dashboard (Authentication > OAuth Apps).
+
 ## How an agent knows what to do
 
 The server gives the agent the know-how in three ways, so that it works in any client:
@@ -107,7 +200,7 @@ Places from the agent show as "Imported with AI" and carry your account as their
 
 These features stay on the website: delete and reorder by drag, location clusters and
 flexible windows, transit route lookups, Today mode, sharing and collaborators, AI import
-review, and export. A remote (HTTP) server with OAuth sign-in is a possible next step.
+review, and export.
 
 ## Development
 
@@ -116,3 +209,8 @@ review, and export. A remote (HTTP) server with OAuth sign-in is a possible next
 - Tests: `npx vitest run mcp/`. `mcp/server.test.ts` plans a 4-day, 3-night Batam trip
   through the MCP client, and `mcp/stdio.test.ts` starts the real stdio server.
 - Type check: `tsconfig.mcp.json` is part of `npm run typecheck`.
+- Remote server: `mcp/remote.ts` is the HTTP handler (sign-in check, protected resource
+  metadata, MCP), `mcp/remoteAuth.ts` checks the tokens, and `mcp/edge.ts` sets it up for
+  Supabase. `npm run mcp:edge:build` bundles it with Vite into one file,
+  `supabase/functions/trip-planner-mcp/dist/edge.js`, which the function loads.
+  `mcp/remote.test.ts` connects a real MCP client to the handler.
