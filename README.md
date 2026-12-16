@@ -79,6 +79,17 @@ The import Edge Function requires an authenticated account and the `ANTHROPIC_AP
 
 URL import defaults to `google.com,goo.gl`. Approve additional trusted domains with the Edge Function secret `AI_IMPORT_ALLOWED_URL_HOSTS` as a comma-separated list. Keep this list narrow; paste text from unapproved pages instead.
 
+## Plan with an AI agent (MCP)
+
+The repository includes an MCP server, so an AI agent such as Claude can plan a trip in chat and save it to your account. Ask, for example, "Plan a 4-day, 3-night trip to Batam", then open the trip link that the agent gives you.
+
+```sh
+npm run mcp:login   # sign the server in to your account once
+npm run mcp         # start the server (your agent app usually starts it for you)
+```
+
+See [mcp/README.md](mcp/README.md) for the tools, the `plan-trip` skill and how to connect Claude Code or Claude Desktop.
+
 ## Hackathon screenshots
 
 The README hero image is stored in `docs/readme-assets/` so it stays lightweight and tracked. Full hackathon capture folders such as `docs/hackathon-screenshots/` and generated video output under `output/` are local artifacts and are ignored by git.

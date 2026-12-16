@@ -15,30 +15,33 @@ const storage: Storage = {
   removeItem: (key) => { values.delete(key); },
   setItem: (key, value) => { values.set(key, String(value)); },
 };
-Object.defineProperty(window, 'localStorage', { value: storage, configurable: true });
-Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+// MCP server tests run in the node environment, which has no window or document.
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'localStorage', { value: storage, configurable: true });
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 
-Object.defineProperty(window, 'matchMedia', {
-  configurable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  }),
-});
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
 
-Object.defineProperty(document, 'fonts', {
-  configurable: true,
-  value: {
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  },
-});
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
+  });
+}
 
 class ResizeObserverStub {
   observe() {}
