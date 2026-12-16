@@ -180,6 +180,17 @@ async function performSessionRestore(): Promise<AuthSession | null> {
   }
 }
 
+/**
+ * Another tab may have refreshed the session already. Supabase rotates refresh tokens, so this
+ * tab's own refresh token stops working; take the newer session from storage instead.
+ */
+export function readNewerStoredSession(current: AuthSession): AuthSession | null {
+  const stored = readStoredSession();
+  if (!stored || stored.refreshToken === current.refreshToken) return null;
+  if (stored.expiresAt <= Math.floor(Date.now() / 1000) + SESSION_EXPIRY_BUFFER_SECONDS) return null;
+  return { ...stored, user: current.user };
+}
+
 export function restoreSession(): Promise<AuthSession | null> {
   if (!pendingSessionRestore) {
     pendingSessionRestore = performSessionRestore().finally(() => {
