@@ -6,3 +6,8 @@ verify_jwt = true
 
 [functions.transit-routes]
 verify_jwt = true
+
+# The MCP server checks the OAuth token itself. The gateway must let the sign-in discovery
+# request (which has no token) reach the function.
+[functions.trip-planner-mcp]
+verify_jwt = false

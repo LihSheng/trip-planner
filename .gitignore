@@ -8,3 +8,4 @@ coverage
 output/
 docs/hackathon-screenshots/
 supabase/.temp/
+supabase/functions/trip-planner-mcp/dist/

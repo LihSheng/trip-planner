@@ -6,6 +6,7 @@
  * The server starts even when it is not signed in. Then each tool tells the agent to ask the user
  * to run `npm run mcp:login`. Logs go to stderr, because stdout carries the MCP messages.
  */
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -15,8 +16,9 @@ import { createTripPlannerServer } from './server';
 import { createSupabaseStore } from './store';
 
 const skills = await loadSkills(fileURLToPath(new URL('./skills', import.meta.url)));
+const planningGuide = await readFile(new URL('./skills/plan-trip/SKILL.md', import.meta.url), 'utf8');
 const store = createSupabaseStore(createSessionProvider());
 const findPlaces = createNominatimFinder();
 
-serveStdio(() => createTripPlannerServer({ store, findPlaces, skills, appUrl: process.env.TRIP_PLANNER_APP_URL }));
+serveStdio(() => createTripPlannerServer({ store, findPlaces, skills, planningGuide, appUrl: process.env.TRIP_PLANNER_APP_URL }));
 console.error('Trip Planner MCP server is running on stdio.');
