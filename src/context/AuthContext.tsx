@@ -19,6 +19,7 @@ import { hasSupabaseConfig } from '../lib/supabaseConfig';
 import { LanguageToggle, useI18n } from '../i18n';
 import {
   AuthNetworkError,
+  readNewerStoredSession,
   refreshAuthSession,
   restoreSession,
   sendMagicLink,
@@ -40,6 +41,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const DEMO_USER_ID = 'demo';
+const REFRESH_BEFORE_EXPIRY_MS = 60_000;
+const NETWORK_RETRY_MS = 15_000;
 const SHARED_VIEWER_ID = 'shared-trip-viewer';
 
 export type AuthKind = 'signedIn' | 'demo' | 'sharedViewer';
@@ -100,7 +103,17 @@ export function AuthGate({ children, allowGuest = false }: { children: ReactNode
     if (!session) return;
 
     let active = true;
+    let refreshing = false;
+    let retryTimer: number | undefined;
     const refresh = () => {
+      if (refreshing) return;
+      window.clearTimeout(retryTimer);
+      const newer = readNewerStoredSession(session);
+      if (newer) {
+        setSession(newer);
+        return;
+      }
+      refreshing = true;
       refreshAuthSession(session.refreshToken)
         .then((refreshed) => {
           if (active) setSession(refreshed);
@@ -108,21 +121,38 @@ export function AuthGate({ children, allowGuest = false }: { children: ReactNode
         .catch((reason: unknown) => {
           if (!active) return;
           if (reason instanceof AuthNetworkError) {
-            window.addEventListener('online', refresh, { once: true });
+            // The browser can report itself online while requests still fail (for example just after
+            // waking from sleep), so the online event alone may never come. Try again on a timer too.
+            retryTimer = window.setTimeout(refresh, NETWORK_RETRY_MS);
             return;
           }
           void signOutSession(session.accessToken);
           setSession(null);
           setError('Your session expired. Request a new sign-in link to continue.');
+        })
+        .finally(() => {
+          refreshing = false;
         });
     };
-    const refreshInMs = session.isOffline ? 0 : Math.max(session.expiresAt * 1000 - Date.now() - 60_000, 1_000);
+    // Timers do not run while the computer sleeps, so the planned refresh can come after the token
+    // has expired. Check again whenever the page comes back.
+    const refreshIfDue = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (session.isOffline || session.expiresAt * 1000 - Date.now() <= REFRESH_BEFORE_EXPIRY_MS) refresh();
+    };
+    const refreshInMs = session.isOffline ? 0 : Math.max(session.expiresAt * 1000 - Date.now() - REFRESH_BEFORE_EXPIRY_MS, 1_000);
     const timeout = window.setTimeout(refresh, refreshInMs);
+    window.addEventListener('online', refreshIfDue);
+    window.addEventListener('focus', refreshIfDue);
+    document.addEventListener('visibilitychange', refreshIfDue);
 
     return () => {
       active = false;
       window.clearTimeout(timeout);
-      window.removeEventListener('online', refresh);
+      window.clearTimeout(retryTimer);
+      window.removeEventListener('online', refreshIfDue);
+      window.removeEventListener('focus', refreshIfDue);
+      document.removeEventListener('visibilitychange', refreshIfDue);
     };
   }, [demoMode, session]);
 
